@@ -1,23 +1,19 @@
 import argparse
-from entity import Class, Student, Teacher
 from pathlib import Path
 from datetime import date
-
-
-# ENTITIES_DIR = Path("../entities")
-CLASS_FILE = "Class.txt"
-STUDENT_FILE = "Student.txt"
-TEACHER_FILE = "Teacher.txt"
-
-CLASS_PATH = Path(CLASS_FILE)
-STUDENT_PATH = Path(STUDENT_FILE)
-TEACHER_PATH = Path(TEACHER_FILE)
-
-CLASS_HEADER = "ID | Class Name"
-STUDENT_HEADER = "ID | Student Name | Birthday | Phone No. | Class_ID"
-TEACHER_HEADER = "ID | Teacher Name | Birthday | Phone No. | H.O.C"
-
-SEPARATOR = " | "
+from entity import Class, Student, Teacher
+from dbquery import (
+    CLASS_FILE,
+    STUDENT_FILE,
+    TEACHER_FILE,
+    CLASS_PATH,
+    STUDENT_PATH,
+    TEACHER_PATH,
+    CLASS_HEADER,
+    STUDENT_HEADER,
+    TEACHER_HEADER,
+    SEPARATOR,
+)
 
 
 def main():
@@ -193,7 +189,7 @@ def list_student_in_class(class_id):
         print(f"No student enrolled in {class_name}, ID: {class_id}")
         return
 
-    print(STUDENT_HEADER[:32])  # Skip class_id header
+    print(STUDENT_HEADER[:41])  # Skip class_id header
     for s in enrolled_student:
         print(s.id, s.name, s.birthday, s.phone_number, sep=SEPARATOR)
 
