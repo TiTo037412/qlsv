@@ -1,19 +1,18 @@
 import argparse
-from pathlib import Path
 from datetime import date
-from entity import Class, Student, Teacher
+from pathlib import Path
+
 from dbquery import (
-    CLASS_FILE,
-    STUDENT_FILE,
-    TEACHER_FILE,
-    CLASS_PATH,
-    STUDENT_PATH,
-    TEACHER_PATH,
     CLASS_HEADER,
+    SEPARATOR,
     STUDENT_HEADER,
     TEACHER_HEADER,
-    SEPARATOR,
+    TABLES,
+    DBQuery,
 )
+from entity import Class, Student, Teacher
+
+dbQuery = DBQuery()
 
 
 def main():
@@ -81,32 +80,23 @@ def main():
 
     match args.command:
         case "list_class":
-            load_classes()
             list_class()
         case "list_student":
-            load_students()
-            load_classes()
             if args.class_id is None:
                 list_student()
             else:
                 list_student_in_class(args.class_id)
         case "list_teacher":
-            load_teachers()
             list_teacher()
 
         case "add_class":
-            load_classes()
             add_class(args.id, args.class_name)
         case "edit_class":
-            load_classes()
             edit_class(args.id, args.class_name)
         case "remove_class":
-            load_classes()
             remove_class(args.id)
 
         case "add_student":
-            load_classes()
-            load_students()
             add_student(
                 args.id,
                 args.student_name,
@@ -115,8 +105,6 @@ def main():
                 args.class_id,
             )
         case "edit_student":
-            load_classes()
-            load_students()
             edit_student(
                 args.id,
                 args.student_name,
@@ -125,12 +113,9 @@ def main():
                 args.class_id,
             )
         case "remove_student":
-            load_students()
             remove_student(args.id)
 
         case "add_teacher":
-            load_classes()
-            load_teachers()
             add_teacher(
                 args.id,
                 args.teacher_name,
@@ -139,8 +124,6 @@ def main():
                 args.head_of_class_id,
             )
         case "edit_teacher":
-            load_classes()
-            load_teachers()
             edit_teacher(
                 args.id,
                 args.teacher_name,
@@ -149,363 +132,191 @@ def main():
                 args.head_of_class_id,
             )
         case "remove_teacher":
-            load_teachers()
             remove_teacher(args.id)
 
 
-def list_class():
-    if not classes:  # empty
-        print("No classes yet")
-        return
+# TODO: display text properly
+def display(data):
+    for row in data:
+        print(SEPARATOR.join(str(v) for v in row.values()))
 
+
+def list_class():
+    classes = dbQuery.from_("class").get()
     print(CLASS_HEADER)
-    for c in classes:
-        print(c.id, c.name, sep=SEPARATOR)
+    display(classes)
 
 
 def list_student():
-    if not students:  # empty
-        print("No students yet")
-        return
-
+    students = dbQuery.from_("student").get()
     print(STUDENT_HEADER)
-    for s in students:
-        print(s.id, s.name, s.birthday, s.phone_number, s.class_id, sep=SEPARATOR)
+    display(students)
 
 
 def list_student_in_class(class_id):
-    class_name = next((c.name for c in classes if c.id == class_id), None)
-    if class_name is None:
-        print(f"Class {class_id} does not exist")
+    if not id_exist(class_id, "class"):
+        print("This ID doesn't exists")
         return
 
-    enrolled_student = []
-
-    for s in students:
-        if s.class_id == class_id:
-            enrolled_student.append(s)
-
-    if not enrolled_student:  # empty
-        print(f"No student enrolled in {class_name}, ID: {class_id}")
-        return
-
-    print(STUDENT_HEADER[:41])  # Skip class_id header
-    for s in enrolled_student:
-        print(s.id, s.name, s.birthday, s.phone_number, sep=SEPARATOR)
+    students = (
+        dbQuery.from_("student")
+        .select(["id", "name", "birthday", "phone no."])
+        .where("class_id", class_id)
+        .get()
+    )
+    header = STUDENT_HEADER.split(SEPARATOR)[:4]
+    print(SEPARATOR.join(header))
+    display(students)
 
 
 def list_teacher():
-    if not teachers:  # empty
-        print("No teachers yet")
-        return
-
+    teachers = dbQuery.from_("teacher").get()
     print(TEACHER_HEADER)
-    for t in teachers:
-        print(
-            t.id, t.name, t.birthday, t.phone_number, t.head_of_class_id, sep=SEPARATOR
-        )
+    display(teachers)
 
 
 def id_exist(id, entity):
-    return any(e.id == id for e in entity)
+    rows = dbQuery.select("id").where("id", id).from_(entity).get()
+    return len(rows) > 0
 
 
-# === CLASS ===
-classes = []  # List of class entities
-
-
-def load_classes():
-    lines = CLASS_PATH.read_text(encoding="utf-8").splitlines()
-
-    for i in range(1, len(lines)):
-        id, name = lines[i].split(SEPARATOR)
-        c = Class(int(id), name)
-        classes.append(c)
-
-
+# == CLASS ===
 def add_class(id, name):
-    if id_exist(id, classes):
-        print(f"The ID {id} already existed")
+    if id_exist(id, "class"):
+        print("This ID already exists")
         return
 
-    # create class
     c = Class(id, name)
-    classes.append(c)
-
-    # store class
-    with open(CLASS_FILE, "a", encoding="utf-8") as f:
-        f.write(SEPARATOR.join([str(c.id), c.name]) + "\n")
+    dbQuery.insert("class", c)
 
 
-def edit_class(id, new_name):
-    if not id_exist(id, classes):
-        print(f"Class ID {id} does not exist")
+def edit_class(id, class_name):
+    if not id_exist(id, "class"):
+        print("This ID doesn't exists")
         return
 
-    # Edit the entity list
-    for c in classes:
-        if c.id == id:
-            c.name = new_name
-            break
-
-    # Rewrite the entire file
-    with open(CLASS_FILE, "w", encoding="utf-8") as f:  # Blank page
-        f.write(CLASS_HEADER + "\n")
-        for c in classes:
-            f.write(SEPARATOR.join([str(c.id), c.name]) + "\n")
+    c = Class(id, class_name)
+    dbQuery.where("id", id).update("class", c)
 
 
 def remove_class(id):
-    if not id_exist(id, classes):
-        print(f"ID {id} does not exist")
+    if not id_exist(id, "class"):
+        print("This ID doesn't exist")
+        return
+    if dbQuery.from_("student").where("class_id", id).get():  # at least one student
+        print("Class can't be removed because a student is enrolled here")
+        return
+    if dbQuery.from_("teacher").where("h.o.c", id).get():
+        print("Class can't be removed because it has a head teacher")
         return
 
-    # Edit the entity list
-    for c in classes:
-        if c.id == id:
-            classes.remove(c)
-            break
-
-    # Rewrite the entire file
-    with open(CLASS_FILE, "w", encoding="utf-8") as f:  # Blank page
-        f.write(CLASS_HEADER + "\n")
-        for c in classes:
-            f.write(SEPARATOR.join([str(c.id), c.name]) + "\n")
+    dbQuery.where("id", id).delete("class")
 
 
-# === STUDENT ===
-students = []  # List of student entities
-
-
-def load_students():
-    lines = STUDENT_PATH.read_text(encoding="utf-8").splitlines()
-
-    for i in range(1, len(lines)):
-        id, name, bd, phone_no, cls_id = lines[i].split(SEPARATOR)
-        s = Student(int(id), name, date.fromisoformat(bd), phone_no, int(cls_id))
-        students.append(s)
-
-
-def add_student(id, name, bd, phone_no, cls_id):
-    if id_exist(id, students):
-        print(f"The ID {id} already existed")
+# == STUDENT ===
+def add_student(id, student_name, bd, phone_no, cls_id):
+    if id_exist(id, "student"):
+        print("This STUDENT ID already exists")
+        return
+    if not id_exist(cls_id, "class"):
+        print("This CLASS ID doesn't exists")
         return
 
-    if not id_exist(cls_id, classes):
-        print(f"Class {cls_id} doesn't exist")
+    s = Student(id, student_name, bd, phone_no, cls_id)
+    dbQuery.insert("student", s)
+
+
+def edit_student(id, student_name, bd, phone_no, cls_id):
+    if not id_exist(id, "student"):
+        print("This STUDENT ID doesn't exists")
+        return
+    if cls_id is not None and not id_exist(cls_id, "class"):
+        print("This CLASS ID doesn't exists")
         return
 
-    s = Student(id, name, bd, phone_no, cls_id)
-    students.append(s)
+    s = dbQuery.from_("student").where("id", id).get()[0]
+    headers = STUDENT_HEADER.lower().split(SEPARATOR)
+    para = [id, student_name, bd, phone_no, cls_id]
+    d_para = dict(zip(headers, para))
 
-    # store class
-    with open(STUDENT_FILE, "a", encoding="utf-8") as f:
-        f.write(
-            SEPARATOR.join(
-                [
-                    str(s.id),
-                    s.name,
-                    s.birthday.isoformat(),
-                    str(s.phone_number),
-                    str(s.class_id),
-                ]
-            )
-            + "\n"
-        )
+    for col, value in d_para.items():
+        if value is not None:
+            s[col] = value
 
-
-def edit_student(id, new_name=None, new_bd=None, new_phone_no=None, new_cls_id=None):
-    if not id_exist(id, students):
-        print(f"The student ID {id} does not exist")
-        return
-
-    if new_cls_id is not None and not id_exist(new_cls_id, classes):
-        print(f"Class {new_cls_id} doesn't exist")
-        return
-
-    # Edit the entity list
-    for s in students:
-        if s.id == id:
-            if new_name != None:
-                s.name = new_name
-            if new_bd != None:
-                s.birthday = new_bd
-            if new_phone_no != None:
-                s.phone_number = new_phone_no
-            if new_cls_id != None:
-                s.class_id = new_cls_id
-
-            break
-
-    # Rewrite the entire file
-    with open(STUDENT_FILE, "w", encoding="utf-8") as f:  # Blank page
-        f.write(STUDENT_HEADER + "\n")
-        for s in students:
-            f.write(
-                SEPARATOR.join(
-                    [
-                        str(s.id),
-                        s.name,
-                        s.birthday.isoformat(),
-                        str(s.phone_number),
-                        str(s.class_id),
-                    ]
-                )
-                + "\n"
-            )
+    student = Student(
+        int(s["id"]),
+        s["name"],
+        s["birthday"],
+        s["phone no."],
+        int(s["class_id"]),
+    )
+    dbQuery.where("id", id).update("student", student)
 
 
 def remove_student(id):
-    if not id_exist(id, students):
-        print(f"ID {id} does not exist")
+    if not id_exist(id, "student"):
+        print("This ID doesn't exist")
         return
 
-    # Edit the entity list
-    for s in students:
-        if s.id == id:
-            students.remove(s)
-            break
-
-    # Rewrite the entire file
-    with open(STUDENT_FILE, "w", encoding="utf-8") as f:  # Blank page
-        f.write(STUDENT_HEADER + "\n")
-        for s in students:
-            f.write(
-                SEPARATOR.join(
-                    [
-                        str(s.id),
-                        s.name,
-                        s.birthday.isoformat(),
-                        str(s.phone_number),
-                        str(s.class_id),
-                    ]
-                )
-                + "\n"
-            )
+    dbQuery.where("id", id).delete("student")
 
 
-# === TEACHER ===
-teachers = []  # List of teachers entities
-
-
-def hoc_exist(id):
-    return any(t.head_of_class_id == id for t in teachers)
-
-
-def load_teachers():
-    lines = TEACHER_PATH.read_text(encoding="utf-8").splitlines()
-
-    for i in range(1, len(lines)):
-        id, name, bd, phone_no, hoc_id = lines[i].split(SEPARATOR)
-        t = Teacher(int(id), name, date.fromisoformat(bd), phone_no, int(hoc_id))
-        teachers.append(t)
-
-
-def add_teacher(id, name, bd, phone_no, hoc_id):
-    if id_exist(id, teachers):
-        print(f"The ID {id} already existed")
+# == TEACHER ===
+def add_teacher(id, teacher_name, bd, phone_no, hoc_id):
+    if id_exist(id, "teacher"):
+        print("This TEACHER ID already exists")
+        return
+    if not id_exist(hoc_id, "class"):
+        print("This CLASS ID doesn't exists")
+        return
+    if dbQuery.where("h.o.c", hoc_id).from_("teacher").get():
+        print(f"Class {hoc_id} already has a head teacher")
         return
 
-    if not id_exist(hoc_id, classes):
-        print(f"Class {hoc_id} doesn't exist")
+    t = Teacher(id, teacher_name, bd, phone_no, hoc_id)
+    dbQuery.insert("teacher", t)
+
+
+def edit_teacher(id, teacher_name, bd, phone_no, hoc_id):
+    if not id_exist(id, "teacher"):
+        print("This TEACHER ID doesn't exists")
         return
-
-    if hoc_exist(hoc_id):
-        print(f"Class {hoc_id} already has a teacher")
-        return
-
-    t = Teacher(id, name, bd, phone_no, hoc_id)
-    teachers.append(t)
-
-    # store class
-    with open(TEACHER_FILE, "a", encoding="utf-8") as f:
-        f.write(
-            SEPARATOR.join(
-                [
-                    str(t.id),
-                    t.name,
-                    t.birthday.isoformat(),
-                    str(t.phone_number),
-                    str(t.head_of_class_id),
-                ]
-            )
-            + "\n"
-        )
-
-
-def edit_teacher(id, new_name=None, new_bd=None, new_phone_no=None, new_hoc_id=None):
-    if not id_exist(id, teachers):
-        print(f"The teacher ID {id} doesn't exist")
-        return
-
-    if new_hoc_id is not None:
-        if not id_exist(new_hoc_id, classes):
-            print(f"Class {new_hoc_id} doesn't exist")
+    if hoc_id is not None:
+        if not id_exist(hoc_id, "class"):
+            print("This CLASS ID doesn't exist")
             return
 
-        if any(t.head_of_class_id == new_hoc_id and t.id != id for t in teachers):
-            print(f"Class {new_hoc_id} already has a teacher")
+        heads = dbQuery.select("id").where("h.o.c", hoc_id).from_("teacher").get()
+
+        if any(row["id"] != str(id) for row in heads):
+            print(f"Class {hoc_id} already has a head teacher")
             return
 
-    # Edit the entity list
-    for t in teachers:
-        if t.id == id:
-            if new_name != None:
-                t.name = new_name
-            if new_bd != None:
-                t.birthday = new_bd
-            if new_phone_no != None:
-                t.phone_number = new_phone_no
-            if new_hoc_id != None:
-                t.head_of_class_id = new_hoc_id
+    t = dbQuery.from_("teacher").where("id", id).get()[0]
+    headers = TEACHER_HEADER.lower().split(SEPARATOR)
+    para = [id, teacher_name, bd, phone_no, hoc_id]
+    d_para = dict(zip(headers, para))
 
-            break
+    for col, value in d_para.items():
+        if value is not None:
+            t[col] = value
 
-    # Rewrite the entire file
-    with open(TEACHER_FILE, "w", encoding="utf-8") as f:  # Blank page
-        f.write(TEACHER_HEADER + "\n")
-        for t in teachers:
-            f.write(
-                SEPARATOR.join(
-                    [
-                        str(t.id),
-                        t.name,
-                        t.birthday.isoformat(),
-                        str(t.phone_number),
-                        str(t.head_of_class_id),
-                    ]
-                )
-                + "\n"
-            )
+    teacher = Teacher(
+        int(t["id"]),
+        t["name"],
+        t["birthday"],
+        t["phone no."],
+        int(t["h.o.c"]),
+    )
+    dbQuery.where("id", id).update("teacher", teacher)
 
 
 def remove_teacher(id):
-    if not id_exist(id, teachers):
-        print(f"The teacher ID {id} does not exist")
+    if not id_exist(id, "teacher"):
+        print("This ID doesn't exist")
         return
 
-    # Edit the entity list
-    for t in teachers:
-        if t.id == id:
-            teachers.remove(t)
-            break
-
-    # Rewrite the entire file
-    with open(TEACHER_FILE, "w", encoding="utf-8") as f:  # Blank page
-        f.write(TEACHER_HEADER + "\n")
-        for t in teachers:
-            f.write(
-                SEPARATOR.join(
-                    [
-                        str(t.id),
-                        t.name,
-                        t.birthday.isoformat(),
-                        str(t.phone_number),
-                        str(t.head_of_class_id),
-                    ]
-                )
-                + "\n"
-            )
+    dbQuery.where("id", id).delete("teacher")
 
 
 # === INITIALISATION ===

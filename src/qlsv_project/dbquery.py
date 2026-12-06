@@ -1,9 +1,10 @@
+from dataclasses import asdict
 from pathlib import Path
-
 
 CLASS_FILE = "Class.txt"
 STUDENT_FILE = "Student.txt"
 TEACHER_FILE = "Teacher.txt"
+# FILES = {"class": CLASS_FILE, "student": STUDENT_FILE, "teacher": TEACHER_FILE}
 
 CLASS_PATH = Path(CLASS_FILE)
 STUDENT_PATH = Path(STUDENT_FILE)
@@ -13,11 +14,20 @@ CLASS_HEADER = "ID | Name"
 STUDENT_HEADER = "ID | Name | Birthday | Phone No. | Class_ID"
 TEACHER_HEADER = "ID | Name | Birthday | Phone No. | H.O.C"
 
+TABLES = {
+    "class": (CLASS_FILE, CLASS_HEADER),
+    "student": (STUDENT_FILE, STUDENT_HEADER),
+    "teacher": (TEACHER_FILE, TEACHER_HEADER),
+}
+
 SEPARATOR = " | "
 
 
 class DBQuery:
     def __init__(self):
+        self._reset()
+
+    def _reset(self):
         self._column_name = []
         self._condition = ""
         self._condition_value = None
@@ -30,76 +40,109 @@ class DBQuery:
         self._condition_value = str(self._condition_value)
         self._entity_header = self._entity_header.lower()
 
-        # get entity and print  columns for entity match condition
-        # default condition and columns
         lines = Path(self._entity).read_text(encoding="utf-8").splitlines()
         headers = self._entity_header.lower().split(SEPARATOR)
         match = []  # result
 
-        def condition(str_line):
+        def condition(d_line):
             if not self._condition:  # if empty
                 return True
 
-            line = str_line.split(SEPARATOR)  # list
             return (
-                line[headers.index(self._condition)] == self._condition_value
-            )  # Ex: line[1] ("Class ID") == "1"
+                d_line[self._condition] == self._condition_value
+            )  # Ex: d_line["id"] == 1
 
-        def return_column(str_line):
-            line = str_line.split(SEPARATOR)
+        def return_column(d_line):
             if not self._column_name:
-                return line  # return every value
+                return d_line  # return every value
 
-            col_pos = [
-                headers.index(c) for c in self._column_name
-            ]  # Position of wanted columns
-            value = [line[p] for p in col_pos]  # get the values
+            result = {}
+            for col in self._column_name:
+                result[col] = d_line[col]
 
-            return value
+            return result
 
         # goes through each line
         for line in lines[1:]:
             if not line:
                 continue
 
-            if condition(line):  # Condition met
-                match.append(return_column(line))
+            d_line = dict(zip(headers, line.split(SEPARATOR)))
 
+            if condition(d_line):  # Condition met
+                match.append(return_column(d_line))
+
+        self._reset()
         return match
 
-    def where(self, col_name: str, value: int):  # Condition to return
+    def where(self, col_name: str, value: int | str):  # Condition to return
         self._condition = col_name
         self._condition_value = value
 
         return self
 
-    def select(self, col_names: list):  # Tell what to return
+    def select(self, col_names):  # Tell what to return
+        if isinstance(col_names, str):
+            col_names = [col_names]
+
         self._column_name = col_names
 
         return self
 
     def from_(self, table_name: str):  # Which entity
-        if table_name.lower() == "student":
-            self._entity = STUDENT_FILE
-            self._entity_header = STUDENT_HEADER
+        table = table_name.lower()
+        if table not in TABLES:
+            raise ValueError(f"Unknown table: {table_name}")
 
-        elif table_name.lower() == "class":
-            self._entity = CLASS_FILE
-            self._entity_header = CLASS_HEADER
-
-        elif table_name.lower() == "teacher":
-            self._entity = TEACHER_FILE
-            self._entity_header = TEACHER_HEADER
+        self._entity, self._entity_header = TABLES[table]
 
         return self
 
     def insert(self, table_name: str, data):
+        self.from_(table_name)
+        data = asdict(data)
+
+        with open(self._entity, "a", encoding="utf-8") as f:
+            f.write(SEPARATOR.join(str(v) for v in data.values()) + "\n")
+
+        self._reset()
         return self
 
     def update(self, table_name: str, data):
+        self.from_(table_name)
+        data = asdict(data)
+        headers = self._entity_header.lower().split(SEPARATOR)
+
+        lines = Path(self._entity).read_text(encoding="utf-8").splitlines()
+        for i in range(1, len(lines)):
+            if not lines[i]:
+                continue
+
+            d_line = dict(zip(headers, lines[i].split(SEPARATOR)))
+            if d_line[self._condition] == str(self._condition_value):
+                lines[i] = SEPARATOR.join(str(v) for v in data.values())
+
+        Path(self._entity).write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+        self._reset()
         return self
 
     def delete(self, table_name: str):
+        self.from_(table_name)
+        headers = self._entity_header.lower().split(SEPARATOR)
+
+        lines = Path(self._entity).read_text(encoding="utf-8").splitlines()
+        for line in lines[1:]:
+            if not line:
+                continue
+
+            d_line = dict(zip(headers, line.split(SEPARATOR)))
+            if d_line[self._condition] == str(self._condition_value):
+                lines.remove(line)
+
+        Path(self._entity).write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+        self._reset()
         return self
 
 
