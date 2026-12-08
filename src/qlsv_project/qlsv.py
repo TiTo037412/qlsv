@@ -2,12 +2,12 @@ import argparse
 from datetime import date
 from pathlib import Path
 
+from automated_test import add_1m_students, find_id_db
 from dbquery import (
     CLASS_HEADER,
     SEPARATOR,
     STUDENT_HEADER,
     TEACHER_HEADER,
-    TABLES,
     DBQuery,
 )
 from entity import Class, Student, Teacher
@@ -20,6 +20,11 @@ def main():
 
     parser = argparse.ArgumentParser(description="CLI student manager tool")
     subparsers = parser.add_subparsers(dest="command", required=True)
+
+    # Test
+    subparsers.add_parser("test_1m")
+    test_find_id = subparsers.add_parser("test_find_id_db")
+    test_find_id.add_argument("--id", type=int)
 
     # Listing
     subparsers.add_parser("list_class")
@@ -79,6 +84,11 @@ def main():
     args = parser.parse_args()
 
     match args.command:
+        case "test_1m":
+            add_1m_students()
+        case "test_find_id_db":
+            find_id_db(args.id)
+
         case "list_class":
             list_class()
         case "list_student":

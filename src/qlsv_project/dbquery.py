@@ -1,10 +1,10 @@
 from dataclasses import asdict
 from pathlib import Path
+from binary_tree import Node, build_tree
 
 CLASS_FILE = "Class.txt"
 STUDENT_FILE = "Student.txt"
 TEACHER_FILE = "Teacher.txt"
-# FILES = {"class": CLASS_FILE, "student": STUDENT_FILE, "teacher": TEACHER_FILE}
 
 CLASS_PATH = Path(CLASS_FILE)
 STUDENT_PATH = Path(STUDENT_FILE)
@@ -18,6 +18,7 @@ TABLES = {
     "class": (CLASS_FILE, CLASS_HEADER),
     "student": (STUDENT_FILE, STUDENT_HEADER),
     "teacher": (TEACHER_FILE, TEACHER_HEADER),
+    "test": ("test.txt", "ID | Name"),
 }
 
 SEPARATOR = " | "
@@ -127,20 +128,31 @@ class DBQuery:
         self._reset()
         return self
 
+    def create_index(self, table_name, column_name):
+        rows = self.from_(table_name).get()
+        index = [[r[column_name], r] for r in rows]
+        root = build_tree(index, 0, len(index))
+        print(root)
+
     def delete(self, table_name: str):
+        if not self._condition:
+            print("delete() needs a where() condition")
+            return
+
         self.from_(table_name)
         headers = self._entity_header.lower().split(SEPARATOR)
 
         lines = Path(self._entity).read_text(encoding="utf-8").splitlines()
+        new_file = [lines[0]]
         for line in lines[1:]:
             if not line:
                 continue
 
             d_line = dict(zip(headers, line.split(SEPARATOR)))
-            if d_line[self._condition] == str(self._condition_value):
-                lines.remove(line)
+            if d_line[self._condition] != str(self._condition_value):
+                new_file.append(line)
 
-        Path(self._entity).write_text("\n".join(lines) + "\n", encoding="utf-8")
+        Path(self._entity).write_text("\n".join(new_file) + "\n", encoding="utf-8")
 
         self._reset()
         return self
