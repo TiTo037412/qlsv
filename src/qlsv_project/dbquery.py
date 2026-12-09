@@ -130,9 +130,8 @@ class DBQuery:
 
     def create_index(self, table_name, column_name):
         rows = self.from_(table_name).get()
-        index = [[r[column_name], r] for r in rows]
-        root = build_tree(index, 0, len(index))
-        print(root)
+        pair = [[r[column_name], r] for r in rows]
+        build_tree(pair, 0, len(pair))
 
     def delete(self, table_name: str):
         if not self._condition:

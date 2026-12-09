@@ -2,7 +2,8 @@ import argparse
 from datetime import date
 from pathlib import Path
 
-from automated_test import add_1m_students, find_id_db
+from binary_tree import build_tree
+from automated_test import add_1m_students, get_search_time
 from dbquery import (
     CLASS_HEADER,
     SEPARATOR,
@@ -22,9 +23,23 @@ def main():
     subparsers = parser.add_subparsers(dest="command", required=True)
 
     # Test
-    subparsers.add_parser("test_1m")
-    test_find_id = subparsers.add_parser("test_find_id_db")
-    test_find_id.add_argument("--id", type=int)
+    p_test = subparsers.add_parser("test")
+    test_sub = p_test.add_subparsers(dest="test_command", required=True)
+    
+    test_sub.add_parser("create_1m_students")
+    test_sub.add_parser("get_search_time")
+    test_sub.add_parser("find_id_bt")
+
+    # Binary Tree
+    p_index = subparsers.add_parser("create_index")
+    p_index.add_argument("--table", type=str, required=True)
+    p_index.add_argument("--column",  type=str, required=True)
+
+    p_search = subparsers.add_parser("search_index")
+    p_search.add_argument("--table", required=True)
+    p_search.add_argument("--column", required=True)
+    p_search.add_argument("--value", required=True)
+    
 
     # Listing
     subparsers.add_parser("list_class")
@@ -84,14 +99,25 @@ def main():
     args = parser.parse_args()
 
     match args.command:
-        case "test_1m":
-            add_1m_students()
-        case "test_find_id_db":
-            find_id_db(args.id)
+        case "test":
+            match args.test_command:
+                case "create_1m_students":
+                    add_1m_students()
+                case "search_time":
+                    get_search_time(args.id)
+
+        case "create_index":
+            create_index(args.entity, args.column)
+        case "search_index":
+            search(args.table, args.column, args.value)
 
         case "list_class":
             list_class()
         case "list_student":
+            if args.class_id is None:
+                list_student()
+            else:
+                list_student_in_class(args.class_id)
             if args.class_id is None:
                 list_student()
             else:
@@ -144,8 +170,18 @@ def main():
         case "remove_teacher":
             remove_teacher(args.id)
 
+#TODO: where is binary tree stored
+#TODO: allows duplicate Node.value
+def create_index(table_name, column_name):
+        rows = dbQuery.from_(table_name).get()
+        pair = [[r[column_name], r] for r in rows]
+        build_tree(pair, 0, len(pair))
 
-# TODO: display text properly
+#TODO: check if index has been created
+def search(table, column, value):
+    pass
+
+
 def display(data):
     for row in data:
         print(SEPARATOR.join(str(v) for v in row.values()))
@@ -229,10 +265,6 @@ def add_student(id, student_name, bd, phone_no, cls_id):
         print("This STUDENT ID already exists")
         return
     if not id_exist(cls_id, "class"):
-        print("This CLASS ID doesn't exists")
-        return
-
-    s = Student(id, student_name, bd, phone_no, cls_id)
     dbQuery.insert("student", s)
 
 
