@@ -1,6 +1,8 @@
+import pickle
 from dataclasses import asdict
 from pathlib import Path
-from binary_tree import Node, build_tree
+
+from binary_tree import build_tree
 
 CLASS_FILE = "Class.txt"
 STUDENT_FILE = "Student.txt"
@@ -90,6 +92,13 @@ class DBQuery:
 
         return self
 
+    def create_index(self, table_name, column_name):
+        rows = self.from_(table_name).get()
+        pair = [[r[column_name.lower()], r] for r in rows]
+        tree = build_tree(pair, 0, len(pair))
+        with open(f"{table_name.lower()}.{column_name.lower()}.index", "wb") as f:
+            pickle.dump(tree, f)
+
     def from_(self, table_name: str):  # Which entity
         table = table_name.lower()
         if table not in TABLES:
@@ -127,11 +136,6 @@ class DBQuery:
 
         self._reset()
         return self
-
-    def create_index(self, table_name, column_name):
-        rows = self.from_(table_name).get()
-        pair = [[r[column_name], r] for r in rows]
-        build_tree(pair, 0, len(pair))
 
     def delete(self, table_name: str):
         if not self._condition:

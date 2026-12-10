@@ -1,9 +1,11 @@
 import argparse
+import pickle
+import time
 from datetime import date
 from pathlib import Path
 
-from binary_tree import build_tree
 from automated_test import add_1m_students, get_search_time
+from binary_tree import build_tree
 from dbquery import (
     CLASS_HEADER,
     SEPARATOR,
@@ -25,21 +27,21 @@ def main():
     # Test
     p_test = subparsers.add_parser("test")
     test_sub = p_test.add_subparsers(dest="test_command", required=True)
-    
+
     test_sub.add_parser("create_1m_students")
-    test_sub.add_parser("get_search_time")
     test_sub.add_parser("find_id_bt")
+    p_search_time = test_sub.add_parser("get_search_time")
+    p_search_time.add_argument("--id", type=int, required=True)
 
     # Binary Tree
     p_index = subparsers.add_parser("create_index")
     p_index.add_argument("--table", type=str, required=True)
-    p_index.add_argument("--column",  type=str, required=True)
+    p_index.add_argument("--column", type=str, required=True)
 
     p_search = subparsers.add_parser("search_index")
     p_search.add_argument("--table", required=True)
     p_search.add_argument("--column", required=True)
     p_search.add_argument("--value", required=True)
-    
 
     # Listing
     subparsers.add_parser("list_class")
@@ -103,13 +105,13 @@ def main():
             match args.test_command:
                 case "create_1m_students":
                     add_1m_students()
-                case "search_time":
+                case "get_search_time":
                     get_search_time(args.id)
 
         case "create_index":
-            create_index(args.entity, args.column)
+            create_index(args.table, args.column)
         case "search_index":
-            search(args.table, args.column, args.value)
+            search_index(args.table, args.column, args.value)
 
         case "list_class":
             list_class()
@@ -170,16 +172,33 @@ def main():
         case "remove_teacher":
             remove_teacher(args.id)
 
-#TODO: where is binary tree stored
-#TODO: allows duplicate Node.value
-def create_index(table_name, column_name):
-        rows = dbQuery.from_(table_name).get()
-        pair = [[r[column_name], r] for r in rows]
-        build_tree(pair, 0, len(pair))
 
-#TODO: check if index has been created
-def search(table, column, value):
-    pass
+def create_index(table_name, column_name):
+    rows = dbQuery.from_(table_name).get()
+    pair = [[r[column_name.lower()], r] for r in rows]
+    tree = build_tree(pair, 0, len(pair))
+    with open(f"{table_name.lower()}.{column_name.lower()}.index", "wb") as f:
+        pickle.dump(tree, f)
+
+
+def search_index(table, column, value):
+    # start = time.perf_counter()
+    path = Path(f"{table.lower()}.{column.lower()}.index")
+    if not path.exists():
+        print("No indexes has been created for this table and column yet")
+        return
+    with open(path, "rb") as f:
+        tree = pickle.load(f)
+
+    start = time.perf_counter()
+    pair = tree.search(value)
+    elapsed = time.perf_counter() - start
+
+    if pair is None:
+        print("Not found")
+        return
+    print(pair)
+    print(f"{elapsed:.8f}")
 
 
 def display(data):
@@ -265,6 +284,10 @@ def add_student(id, student_name, bd, phone_no, cls_id):
         print("This STUDENT ID already exists")
         return
     if not id_exist(cls_id, "class"):
+        print("This CLASS ID doesn't exist")
+        return
+
+    s = Student(id, student_name, bd, phone_no, cls_id)
     dbQuery.insert("student", s)
 
 

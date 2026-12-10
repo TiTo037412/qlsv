@@ -3,35 +3,36 @@ class Node:
         self.left = None
         self.right = None
         self.value, self.row = pair
+        self.rows = [self.row]
 
-    def append(self, pair):
+    def insert(self, pair):
         value, _ = pair
 
         if value < self.value:
             if self.left is None:
                 self.left = Node(pair)
             else:
-                self.left.append(pair)
+                self.left.insert(pair)
 
         elif value > self.value:
             if self.right is None:
                 self.right = Node(pair)
             else:
-                self.right.append(pair)
+                self.right.insert(pair)
 
     def search(self, value):
         if value < self.value:
             if self.left is None:
-                return "Not found"
+                return None
             return self.left.search(value)
 
         if value > self.value:
             if self.right is None:
-                return "Not found"
+                return None
             return self.right.search(value)
 
         else:
-            return "Found"
+            return [self.value, self.row]
 
 
 def balance_create_root(pairs):
@@ -44,7 +45,7 @@ def balance_build_tree(pairs, root, start, end):
         return
 
     mid = (start + end) // 2
-    root.append(pairs[mid])
+    root.insert(pairs[mid])
     balance_build_tree(pairs, root, start, mid - 1)
     balance_build_tree(pairs, root, mid + 1, end)
 
@@ -52,3 +53,4 @@ def balance_build_tree(pairs, root, start, end):
 def build_tree(pairs, start, end):
     root = balance_create_root(pairs)
     balance_build_tree(pairs, root, start, end)
+    return root
